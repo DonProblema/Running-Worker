@@ -12,9 +12,32 @@ public class XMLManager : MonoBehaviour
     private string DirectoryPath => Path.Combine(Application.persistentDataPath, "HighScores");
     private string FilePath => Path.Combine(DirectoryPath, "highscores.xml");
 
+    /// <summary>
+    /// Returns the existing manager or creates one. The scene does not need
+    /// to contain an XMLManager object; it survives scene reloads.
+    /// </summary>
+    public static XMLManager GetOrCreate()
+    {
+        if (instance == null)
+        {
+            instance = FindObjectOfType<XMLManager>();
+        }
+        if (instance == null)
+        {
+            instance = new GameObject("XMLManager").AddComponent<XMLManager>();
+        }
+        return instance;
+    }
+
     void Awake()
     {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
         instance = this;
+        DontDestroyOnLoad(gameObject);
 
         if (!System.IO.Directory.Exists(DirectoryPath))
         {

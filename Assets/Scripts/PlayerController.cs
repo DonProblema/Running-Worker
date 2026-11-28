@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using TMPro;
 using UnityEngine.UI;
@@ -31,6 +32,23 @@ public class PlayerController : MonoBehaviour
     public bool isGameActive = false;
     public int score = 0;
 
+    // Points given for each hamburger collected.
+    public int foodPoints = 10;
+    // Points per metre travelled (distance = speed * time / 10).
+    private float distanceScore;
+    private float runTime;
+    private int bestScore;
+    private const string DefaultPlayerName = "Player";
+
+    /// <summary>Current scroll speed, used by MoveLeft. Increases during a run.</summary>
+    public float CurrentSpeed
+    {
+        get { return isGameActive ? GameDifficulty.SpeedAt(runTime) : GameDifficulty.BaseSpeed; }
+    }
+
+    /// <summary>Seconds since the current run started.</summary>
+    public float RunTime { get { return runTime; } }
+
     void Start()
     {
         spawnManagerScript = FindObjectOfType<SpawnManager>();
@@ -43,19 +61,66 @@ public class PlayerController : MonoBehaviour
             defaultGravity = Physics.gravity;
         }
         Physics.gravity = defaultGravity.Value * gravityModifier;
+
+        // Mobile platforms default to 30 FPS; a runner needs 60 to feel smooth.
+        Application.targetFrameRate = 60;
+
+        bestScore = HighScoreTable.Best(XMLManager.GetOrCreate().LoadScores());
     }
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Space) && isOnGround && !gameOver && isGameActive)
+        if (isGameActive && !gameOver)
         {
-            Jump();
+            runTime += Time.deltaTime;
+            distanceScore += CurrentSpeed * Time.deltaTime / 10f;
+            UpdateScoreText();
+
+            if (JumpPressed() && isOnGround)
+            {
+                Jump();
+            }
         }
 
         if (Input.GetKeyDown(KeyCode.R) && gameOver)
         {
             RestartGame();
         }
+    }
+
+    /// <summary>
+    /// Keyboard (Space), mouse click or screen tap. Taps on UI elements
+    /// (buttons) are ignored so they don't trigger a jump.
+    /// </summary>
+    private bool JumpPressed()
+    {
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.phase == TouchPhase.Began && !IsPointerOverUI(touch.fingerId))
+            {
+                return true;
+            }
+        }
+
+        // Mouse (desktop / WebGL). On mobile, touches are also reported as
+        // mouse clicks, so skip this when there are touches to avoid doubles.
+        if (Input.touchCount == 0 && Input.GetMouseButtonDown(0) && !IsPointerOverUI(-1))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsPointerOverUI(int pointerId)
+    {
+        return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(pointerId);
     }
 
     private void Jump()
@@ -119,6 +184,9 @@ public class PlayerController : MonoBehaviour
 
         isGameActive = true;
         score = 0;
+        foodScore = 0;
+        distanceScore = 0f;
+        runTime = 0f;
         titleText.gameObject.SetActive(false);
         startButton.gameObject.SetActive(false);
         UpdateScoreText();
@@ -136,6 +204,25 @@ public class PlayerController : MonoBehaviour
         playerAudio.PlayOneShot(crashSound, 0.6f);
         gameOverText.gameObject.SetActive(true);
         restartButton.gameObject.SetActive(true);
+
+        SaveHighScore();
+    }
+
+    private void SaveHighScore()
+    {
+        XMLManager storage = XMLManager.GetOrCreate();
+        var table = storage.LoadScores();
+        bool isNewRecord = score > bestScore;
+        if (HighScoreTable.Insert(table, new HighScoreEntry { name = DefaultPlayerName, score = score }) >= 0)
+        {
+            storage.SaveScores(table);
+        }
+        bestScore = HighScoreTable.Best(table);
+
+        if (isNewRecord)
+        {
+            gameOverText.text = "Game Over\nNew record: " + score;
+        }
     }
 
     public void RestartGame()
@@ -147,14 +234,24 @@ public class PlayerController : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    private int foodScore;
+
     private void ScorePoint()
     {
-        score += 1;
+        foodScore += foodPoints;
         UpdateScoreText();
     }
 
+    private int lastShownScore = -1;
+
     private void UpdateScoreText()
     {
-        scoreText.text = "Score: " + score;
+        score = foodScore + Mathf.FloorToInt(distanceScore);
+        if (score == lastShownScore)
+        {
+            return; // Avoid allocating a new string every frame (GC spikes on mobile).
+        }
+        lastShownScore = score;
+        scoreText.text = "Score: " + score + "   Best: " + Mathf.Max(score, bestScore);
     }
 }

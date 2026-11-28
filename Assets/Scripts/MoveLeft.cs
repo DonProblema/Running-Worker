@@ -2,7 +2,6 @@ using UnityEngine;
 
 public class MoveLeft : MonoBehaviour
 {
-    private float speed = 20;
     private PlayerController playerControllerScript;
     private float leftBound = -15;
 
@@ -16,7 +15,7 @@ public class MoveLeft : MonoBehaviour
     {
         if (playerControllerScript != null && !playerControllerScript.gameOver)
         {
-            transform.Translate(Vector3.left * Time.deltaTime * speed);
+            transform.Translate(Vector3.left * Time.deltaTime * playerControllerScript.CurrentSpeed);
         }
 
         // Only spawned objects are destroyed; the background also uses this

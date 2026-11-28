@@ -7,8 +7,8 @@ public class SpawnManager : MonoBehaviour
     public GameObject[] objectPrefab;
     private Vector3 spawnPosObstacle = new Vector3(25, 0, 0);
     private Vector3 spawnPosFood = new Vector3(25, 5, 0);
-    private float minSpawnDelay = 1.5f;
-    private float maxSpawnDelay = 5f;
+    // Chance (0-1) of spawning a hamburger together with an obstacle.
+    [Range(0f, 1f)] public float foodChance = 0.7f;
     private PlayerController playerControllerScript;
     private Coroutine spawnRoutine;
 
@@ -32,7 +32,9 @@ public class SpawnManager : MonoBehaviour
         // until the scene is reloaded.
         while (playerControllerScript.isGameActive && !playerControllerScript.gameOver)
         {
-            yield return new WaitForSeconds(Random.Range(minSpawnDelay, maxSpawnDelay));
+            float t = playerControllerScript.RunTime;
+            yield return new WaitForSeconds(Random.Range(
+                GameDifficulty.MinSpawnDelayAt(t), GameDifficulty.MaxSpawnDelayAt(t)));
 
             if (playerControllerScript.gameOver || !playerControllerScript.isGameActive)
             {
@@ -40,7 +42,10 @@ public class SpawnManager : MonoBehaviour
             }
 
             Spawn(0, spawnPosObstacle);
-            Spawn(1, spawnPosFood);
+            if (Random.value < foodChance)
+            {
+                Spawn(1, spawnPosFood);
+            }
         }
         spawnRoutine = null;
     }
