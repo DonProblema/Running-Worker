@@ -1,50 +1,57 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class SpawnManager : MonoBehaviour
 {
+    // [0] = obstacle prefab, [1] = food prefab
     public GameObject[] objectPrefab;
     private Vector3 spawnPosObstacle = new Vector3(25, 0, 0);
     private Vector3 spawnPosFood = new Vector3(25, 5, 0);
-    private float startDelay = 2;
-    private float repeatRate;
+    private float minSpawnDelay = 1.5f;
+    private float maxSpawnDelay = 5f;
     private PlayerController playerControllerScript;
+    private Coroutine spawnRoutine;
 
-    // Start is called before the first frame update
     void Start()
     {
-        playerControllerScript = GameObject.Find("Player").GetComponent<PlayerController>();        
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
+        playerControllerScript = FindObjectOfType<PlayerController>();
     }
 
     public void StartSpawning()
     {
-        //InvokeRepeating("SpawnObstacle", startDelay, Random.Range(2, 5));
-        StartCoroutine(SpawnObstacle());
-    }
-
-    IEnumerator SpawnObstacle()
-    {
-        while (playerControllerScript.isGameActive)
+        if (spawnRoutine != null)
         {
-            repeatRate = Random.Range(1.5f, 5);
-            yield return new WaitForSeconds(repeatRate);
-            if (!playerControllerScript.gameOver && playerControllerScript.isGameActive)
-            {
-                Instantiate(objectPrefab[0], spawnPosObstacle, objectPrefab[0].transform.rotation);
-                Instantiate(objectPrefab[1], spawnPosFood, objectPrefab[1].transform.rotation);
-            }
+            return; // Already spawning.
         }
+        spawnRoutine = StartCoroutine(SpawnObjects());
     }
 
-    void SpawnFood()
+    IEnumerator SpawnObjects()
     {
+        // Stop the loop when the game is over instead of looping forever
+        // until the scene is reloaded.
+        while (playerControllerScript.isGameActive && !playerControllerScript.gameOver)
+        {
+            yield return new WaitForSeconds(Random.Range(minSpawnDelay, maxSpawnDelay));
 
+            if (playerControllerScript.gameOver || !playerControllerScript.isGameActive)
+            {
+                break;
+            }
+
+            Spawn(0, spawnPosObstacle);
+            Spawn(1, spawnPosFood);
+        }
+        spawnRoutine = null;
+    }
+
+    private void Spawn(int index, Vector3 position)
+    {
+        if (objectPrefab == null || index >= objectPrefab.Length || objectPrefab[index] == null)
+        {
+            Debug.LogWarning("SpawnManager: prefab at index " + index + " is not assigned.");
+            return;
+        }
+        Instantiate(objectPrefab[index], position, objectPrefab[index].transform.rotation);
     }
 }

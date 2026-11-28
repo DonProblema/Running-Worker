@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
@@ -7,6 +5,12 @@ using UnityEngine.UI;
 
 public class PlayerController : MonoBehaviour
 {
+    // Physics.gravity is a global, static value that survives scene reloads.
+    // We capture the project default exactly once so that restarting the game
+    // never multiplies the gravity again (previously it compounded on every
+    // restart because the reset used 9.8 instead of the real project value).
+    private static Vector3? defaultGravity;
+
     private Rigidbody playerRb;
     private Animator playerAnim;
     private AudioSource playerAudio;
@@ -20,7 +24,6 @@ public class PlayerController : MonoBehaviour
     public Button restartButton;
     public Button startButton;
     private SpawnManager spawnManagerScript;
-    private float gravity = 9.8f;
     public float jumpForce;
     public float gravityModifier;
     public bool isOnGround = true;
@@ -28,17 +31,20 @@ public class PlayerController : MonoBehaviour
     public bool isGameActive = false;
     public int score = 0;
 
-    // Start is called before the first frame update
     void Start()
     {
-        spawnManagerScript = GameObject.Find("SpawnManager").GetComponent<SpawnManager>();
+        spawnManagerScript = FindObjectOfType<SpawnManager>();
         playerRb = GetComponent<Rigidbody>();
         playerAnim = GetComponent<Animator>();
         playerAudio = GetComponent<AudioSource>();
-        Physics.gravity *= gravityModifier;
+
+        if (!defaultGravity.HasValue)
+        {
+            defaultGravity = Physics.gravity;
+        }
+        Physics.gravity = defaultGravity.Value * gravityModifier;
     }
 
-    // Update is called once per frame
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.Space) && isOnGround && !gameOver && isGameActive)
@@ -68,25 +74,54 @@ public class PlayerController : MonoBehaviour
             isOnGround = true;
             dirtParticle.Play();
         }
-        else if (collision.gameObject.CompareTag("Obstacle"))
+        else if (collision.gameObject.CompareTag("Obstacle") && !gameOver)
         {
+            // Guarded with !gameOver: before, touching a second obstacle (or the
+            // same one again) replayed the explosion, the crash sound and the
+            // death animation.
             GameOver();
         }
-        
-        if (collision.gameObject.CompareTag("Food"))
+        else if (collision.gameObject.CompareTag("Food"))
         {
-            ScorePoint();
-            Destroy(collision.gameObject);
+            // Kept for compatibility in case a Food object still uses a solid collider.
+            CollectFood(collision.gameObject);
         }
+    }
+
+    // Food is now a trigger so the player no longer bumps into (and gets
+    // pushed by) the hamburger when collecting it.
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Food"))
+        {
+            CollectFood(other.gameObject);
+        }
+    }
+
+    private void CollectFood(GameObject food)
+    {
+        // No points after the game has ended.
+        if (gameOver || !isGameActive)
+        {
+            return;
+        }
+
+        ScorePoint();
+        Destroy(food);
     }
 
     public void StartGame()
     {
+        if (isGameActive)
+        {
+            return; // Avoid starting two spawn coroutines on a double click.
+        }
+
         isGameActive = true;
         score = 0;
         titleText.gameObject.SetActive(false);
         startButton.gameObject.SetActive(false);
-        scoreText.text = "Score: " + score;
+        UpdateScoreText();
         scoreText.gameObject.SetActive(true);
         spawnManagerScript.StartSpawning();
     }
@@ -105,17 +140,21 @@ public class PlayerController : MonoBehaviour
 
     public void RestartGame()
     {
-        Physics.gravity = new Vector3(0, -gravity, 0);
+        if (defaultGravity.HasValue)
+        {
+            Physics.gravity = defaultGravity.Value;
+        }
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-        //SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-        //SceneManager.LoadScene("Scenes/" + SceneManager.GetActiveScene().name);
-        //SceneManager.LoadScene("Prototype 3");
     }
 
     private void ScorePoint()
     {
         score += 1;
+        UpdateScoreText();
+    }
+
+    private void UpdateScoreText()
+    {
         scoreText.text = "Score: " + score;
-        Debug.Log(score);
     }
 }

@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class MoveLeft : MonoBehaviour
@@ -8,26 +6,23 @@ public class MoveLeft : MonoBehaviour
     private PlayerController playerControllerScript;
     private float leftBound = -15;
 
-    // Start is called before the first frame update
     void Start()
     {
-        playerControllerScript = GameObject.Find("Player").GetComponent<PlayerController>();
+        // FindObjectOfType does not depend on the GameObject being named "Player".
+        playerControllerScript = FindObjectOfType<PlayerController>();
     }
 
-    // Update is called once per frame
     void Update()
     {
-        if (!playerControllerScript.gameOver)
+        if (playerControllerScript != null && !playerControllerScript.gameOver)
         {
             transform.Translate(Vector3.left * Time.deltaTime * speed);
         }
 
-        if (transform.position.x < leftBound && gameObject.CompareTag("Obstacle"))
-        {
-            Destroy(gameObject);
-        }
-
-        if (transform.position.x < leftBound && gameObject.CompareTag("Food"))
+        // Only spawned objects are destroyed; the background also uses this
+        // script but is recycled by RepeatBackground instead.
+        if (transform.position.x < leftBound &&
+            (gameObject.CompareTag("Obstacle") || gameObject.CompareTag("Food")))
         {
             Destroy(gameObject);
         }
