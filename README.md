@@ -22,3 +22,8 @@ Below are are list of tools used, and the precise things they were used for:
 ## Acknowledgements
 
 - [Unity Junior Programmer](https://learn.unity.com/pathway/junior-programmer)
+
+## Roadmap
+
+See [docs/ANALISIS_Y_POTENCIAL.md](docs/ANALISIS_Y_POTENCIAL.md) for the technical review,
+security/update requirements, monetization research and the proposed roadmap (in Spanish).
