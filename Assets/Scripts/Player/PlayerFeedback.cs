@@ -1,8 +1,10 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RunningWorker.Gameplay
 {
-    /// <summary>Animation, particles and sound reacting to <see cref="PlayerController"/> events.</summary>
+    /// <summary>Animation, particles, blinking and sound reacting to <see cref="PlayerController"/> events.</summary>
     [RequireComponent(typeof(PlayerController))]
     [DisallowMultipleComponent]
     public sealed class PlayerFeedback : MonoBehaviour
@@ -19,23 +21,43 @@ namespace RunningWorker.Gameplay
         [SerializeField] private AudioClip crashClip;
         [SerializeField, Range(0f, 1f)] private float jumpVolume = 0.5f;
         [SerializeField, Range(0f, 1f)] private float crashVolume = 0.6f;
+        [SerializeField, Range(0f, 1f)] private float hurtVolume = 0.4f;
+        [Tooltip("Seconds the body stays visible or hidden while blinking.")]
+        [SerializeField, Min(0.02f)] private float blinkInterval = 0.1f;
 
+        private readonly List<Renderer> bodyRenderers = new List<Renderer>();
         private PlayerController player;
+        private Coroutine blinking;
 
-        private void Awake() => player = GetComponent<PlayerController>();
+        private void Awake()
+        {
+            player = GetComponent<PlayerController>();
+
+            // Blink the character only, not its particle effects.
+            foreach (Renderer candidate in GetComponentsInChildren<Renderer>(true))
+            {
+                if (!(candidate is ParticleSystemRenderer))
+                {
+                    bodyRenderers.Add(candidate);
+                }
+            }
+        }
 
         private void OnEnable()
         {
             player.Jumped += OnJumped;
             player.Landed += OnLanded;
-            player.Crashed += OnCrashed;
+            player.Damaged += OnDamaged;
+            player.Died += OnDied;
         }
 
         private void OnDisable()
         {
             player.Jumped -= OnJumped;
             player.Landed -= OnLanded;
-            player.Crashed -= OnCrashed;
+            player.Damaged -= OnDamaged;
+            player.Died -= OnDied;
+            StopBlinking();
         }
 
         private void OnJumped()
@@ -61,8 +83,17 @@ namespace RunningWorker.Gameplay
             }
         }
 
-        private void OnCrashed()
+        private void OnDamaged(float invulnerableSeconds)
         {
+            PlayOneShot(crashClip, hurtVolume);
+            StopBlinking();
+            blinking = StartCoroutine(Blink(invulnerableSeconds));
+        }
+
+        private void OnDied()
+        {
+            StopBlinking();
+
             if (animator != null)
             {
                 animator.SetBool(DeathBool, true);
@@ -80,6 +111,41 @@ namespace RunningWorker.Gameplay
             }
 
             PlayOneShot(crashClip, crashVolume);
+        }
+
+        private IEnumerator Blink(float seconds)
+        {
+            // Scaled time: blinking freezes with the game while paused, like the invulnerability timer.
+            var wait = new WaitForSeconds(blinkInterval);
+            bool visible = true;
+            for (float elapsed = 0f; elapsed < seconds; elapsed += blinkInterval)
+            {
+                visible = !visible;
+                SetVisible(visible);
+                yield return wait;
+            }
+
+            SetVisible(true);
+            blinking = null;
+        }
+
+        private void StopBlinking()
+        {
+            if (blinking != null)
+            {
+                StopCoroutine(blinking);
+                blinking = null;
+            }
+
+            SetVisible(true);
+        }
+
+        private void SetVisible(bool visible)
+        {
+            foreach (Renderer bodyRenderer in bodyRenderers)
+            {
+                bodyRenderer.enabled = visible;
+            }
         }
 
         private void PlayOneShot(AudioClip clip, float volume)
