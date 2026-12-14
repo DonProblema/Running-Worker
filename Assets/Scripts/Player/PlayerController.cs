@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
 
@@ -30,6 +31,8 @@ namespace RunningWorker.Gameplay
         private Collider[] colliders;
         private InputAction jumpAction;
         private bool controllable;
+        private bool jumpPressed;
+        private bool jumpPressedByPointer;
         private bool jumpRequested;
 
         public event Action Jumped;
@@ -55,6 +58,8 @@ namespace RunningWorker.Gameplay
             controllable = value && !IsDead;
             if (!controllable)
             {
+                jumpPressed = false;
+                jumpPressedByPointer = false;
                 jumpRequested = false;
             }
         }
@@ -136,10 +141,32 @@ namespace RunningWorker.Gameplay
 
         private void OnJumpPerformed(InputAction.CallbackContext context)
         {
-            if (controllable && IsGrounded)
+            jumpPressed = true;
+            jumpPressedByPointer |= context.control?.device is Pointer;
+        }
+
+        // Late, so the UI module has processed this frame's pointer: a tap on a button must not also jump.
+        private void LateUpdate()
+        {
+            if (!jumpPressed)
+            {
+                return;
+            }
+
+            bool overUi = jumpPressedByPointer && IsPointerOverUi();
+            jumpPressed = false;
+            jumpPressedByPointer = false;
+
+            if (controllable && IsGrounded && !overUi)
             {
                 jumpRequested = true;
             }
+        }
+
+        private static bool IsPointerOverUi()
+        {
+            EventSystem eventSystem = EventSystem.current;
+            return eventSystem != null && eventSystem.IsPointerOverGameObject();
         }
 
         private void Jump()
