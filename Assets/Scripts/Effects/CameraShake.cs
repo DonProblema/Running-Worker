@@ -11,12 +11,13 @@ namespace RunningWorker.Gameplay
     public sealed class CameraShake : MonoBehaviour
     {
         [SerializeField] private GameManager game;
-        [SerializeField, Range(0f, 1f)] private float hitTrauma = 0.5f;
+        [SerializeField, Range(0f, 1f)] private float hitTrauma = 0.6f;
         [SerializeField, Range(0f, 1f)] private float deathTrauma = 0.9f;
         [Tooltip("Trauma lost per second.")]
         [SerializeField, Min(0.01f)] private float decayPerSecond = 1.5f;
-        [SerializeField, Min(0f)] private float maxOffset = 0.3f;
-        [SerializeField, Min(0f)] private float maxRollDegrees = 1.5f;
+        [Tooltip("Largest camera offset in world units. The camera is far from the action, so this needs to be large.")]
+        [SerializeField, Min(0f)] private float maxOffset = 1.2f;
+        [SerializeField, Min(0f)] private float maxRollDegrees = 2.5f;
         [SerializeField, Min(0.1f)] private float frequency = 22f;
 
         private Vector3 basePosition;
