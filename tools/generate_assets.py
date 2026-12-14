@@ -42,3 +42,113 @@ def tone(freqs, durations, rate=44100, shape="square"):
 # Collect: quick rising two-note blip. Extra life: major arpeggio.
 write_wav(f"{root}/Audio/Collect.wav", tone([988, 1319], [0.05, 0.09]))
 write_wav(f"{root}/Audio/ExtraLife.wav", tone([523, 659, 784, 1047], [0.07, 0.07, 0.07, 0.22]))
+
+
+# --- Character skins derived from Kenney's CC0 "Animated Characters Protagonists" skins ------------------------
+# All skins share one UV layout: shirt bottom left, trousers bottom right, shoes top right, hair at the top.
+SKINS_IN = f"{root}/ThirdParty/Kenney/Characters/Skins"
+SKINS_OUT = f"{root}/Skins/Textures"
+SHIRT = (slice(488, 1024), slice(0, 640))  # minus the trousers corner, see shirt_mask()
+TROUSERS = (slice(765, 1024), slice(612, 1024))
+SHOES = (slice(130, 525), slice(640, 825))
+
+
+def load_rgb(name):
+    return np.array(Image.open(f"{SKINS_IN}/{name}.png").convert("RGB")).astype(np.float32)
+
+
+def near(pixels, color, tolerance):
+    return np.linalg.norm(pixels - np.array(color, dtype=np.float32), axis=-1) < tolerance
+
+
+def luminance(pixels):
+    return (pixels @ np.array([0.299, 0.587, 0.114], dtype=np.float32)) / 255.0
+
+
+def ramp(lum, dark, light):
+    dark, light = np.array(dark, np.float32), np.array(light, np.float32)
+    return dark + (light - dark) * lum[..., None]
+
+
+def paint(region_pixels, mask, colors):
+    region_pixels[mask] = colors[mask] if colors.ndim == 3 else colors
+
+
+def save_skin(pixels, name):
+    import os
+    os.makedirs(SKINS_OUT, exist_ok=True)
+    Image.fromarray(np.clip(pixels, 0, 255).round().astype(np.uint8), "RGB").save(f"{SKINS_OUT}/{name}.png", optimize=True)
+
+
+def shirt_mask(shirt, skin_tone):
+    """Cloth pixels of the shirt area: not the trousers corner, and not the bare neck at the collar."""
+    rows = np.arange(shirt.shape[0])[:, None] + SHIRT[0].start
+    cols = np.arange(shirt.shape[1])[None, :]
+    trousers_corner = (rows >= 765) & (cols >= 612)
+    neck = near(shirt, skin_tone, 40) & (rows < 560)
+    return ~(trousers_corner | neck)
+
+
+def worker_skin():
+    img = load_rgb("skater-masculine")
+    skin_tone = img[350, 320]
+    shirt = img[SHIRT]
+    cloth = shirt_mask(shirt, skin_tone)
+    rows = np.arange(shirt.shape[0])[:, None] + SHIRT[0].start
+    cols = np.arange(shirt.shape[1])[None, :]
+    vest = np.zeros_like(shirt)
+    vest[:] = (255, 111, 26)
+    vest *= (1.0 - 0.12 * (rows - 488) / 536.0)[..., None]  # slightly darker towards the hem
+    bands = ((rows >= 690) & (rows < 722)) | ((rows >= 800) & (rows < 832))
+    braces = ((cols >= 170) & (cols < 202) | (cols >= 410) & (cols < 442)) & (rows < 690)
+    reflective = np.broadcast_to(bands | braces, vest.shape[:2])
+    vest[reflective] = (222, 228, 233)
+    edges = np.broadcast_to(
+        np.isin(rows, [690, 691, 720, 721, 800, 801, 830, 831]) | (braces & np.isin(cols, [170, 171, 200, 201, 410, 411, 440, 441])),
+        vest.shape[:2])
+    vest[edges] = (150, 160, 168)
+    paint(shirt, cloth, vest)
+
+    shoes = img[SHOES]
+    boot = ~near(shoes, (204, 221, 231), 18)
+    paint(shoes, boot, ramp(luminance(shoes), (58, 36, 20), (196, 142, 78)))
+
+    trousers = img[TROUSERS]
+    denim = ~near(trousers, skin_tone, 40)
+    paint(trousers, denim, ramp(luminance(trousers) * 2.2, (34, 44, 58), (92, 104, 120)))
+    save_skin(img, "worker")
+
+
+def neon_runner_skin():
+    img = load_rgb("skater-masculine")
+    skin_tone = img[350, 320]
+    hair = near(img, img[10, 10], 45)
+    hair[180:300, 255:385] = False  # keep eyes, brows and mouth dark
+    img[hair] = ramp(luminance(img)[hair] * 3.0, (70, 20, 150), (150, 80, 255))
+
+    shirt = img[SHIRT]
+    cloth = shirt_mask(shirt, skin_tone)
+    rows = np.arange(shirt.shape[0])[:, None] + SHIRT[0].start
+    suit = np.zeros_like(shirt)
+    suit[:] = (20, 20, 30)
+    cyan = (rows >= 690) & (rows < 706)
+    magenta = (rows >= 716) & (rows < 732)
+    suit[np.broadcast_to(cyan, suit.shape[:2])] = (34, 242, 255)
+    suit[np.broadcast_to(magenta, suit.shape[:2])] = (255, 43, 214)
+    paint(shirt, cloth, suit)
+
+    shoes = img[SHOES]
+    shoe = ~near(shoes, (204, 221, 231), 18)
+    paint(shoes, shoe, ramp(luminance(shoes), (120, 0, 95), (255, 120, 235)))
+
+    trousers = img[TROUSERS]
+    fabric = ~near(trousers, skin_tone, 40)
+    paint(trousers, fabric, ramp(luminance(trousers) * 2.0, (14, 14, 22), (40, 40, 56)))
+    stripe = np.zeros(trousers.shape[:2], bool)
+    stripe[:, 180:190] = True
+    paint(trousers, stripe & fabric, np.broadcast_to(np.array((34, 242, 255), np.float32), trousers.shape).copy())
+    save_skin(img, "neon-runner")
+
+
+worker_skin()
+neon_runner_skin()
