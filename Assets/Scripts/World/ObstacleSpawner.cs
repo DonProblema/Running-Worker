@@ -1,84 +1,81 @@
-using System.Collections;
 using RunningWorker.Core;
 using UnityEngine;
 
 namespace RunningWorker.Gameplay
 {
-    /// <summary>Spawns an obstacle with food above it at random intervals while a run is active.</summary>
+    /// <summary>Spawns weighted patterns of obstacles and food, faster as the run gets harder.</summary>
     [DisallowMultipleComponent]
     public sealed class ObstacleSpawner : MonoBehaviour
     {
         [SerializeField] private GameManager game;
         [SerializeField] private GameObject obstaclePrefab;
         [SerializeField] private GameObject foodPrefab;
-        [SerializeField] private Vector3 obstacleSpawnPoint = new Vector3(25f, 0f, 0f);
-        [SerializeField] private Vector3 foodSpawnPoint = new Vector3(25f, 5f, 0f);
-        [SerializeField] private Vector2 intervalRange = new Vector2(1.5f, 5f);
+        [SerializeField] private Vector3 spawnOrigin = new Vector3(25f, 0f, 0f);
 
-        private Coroutine spawning;
+        [SerializeField]
+        private SpawnPattern[] patterns =
+        {
+            new SpawnPattern(
+                "Barrier with food above", 3f, 0f,
+                new SpawnItem(SpawnKind.Obstacle, Vector3.zero),
+                new SpawnItem(SpawnKind.Food, new Vector3(0f, 5f, 0f))),
+            new SpawnPattern(
+                "Barrier", 2f, 0f,
+                new SpawnItem(SpawnKind.Obstacle, Vector3.zero)),
+            new SpawnPattern(
+                "Food arc", 1.5f, 0f,
+                new SpawnItem(SpawnKind.Food, new Vector3(-3f, 4f, 0f)),
+                new SpawnItem(SpawnKind.Food, new Vector3(0f, 5f, 0f)),
+                new SpawnItem(SpawnKind.Food, new Vector3(3f, 4f, 0f))),
+            new SpawnPattern(
+                "Double barrier", 1.5f, 0.35f,
+                new SpawnItem(SpawnKind.Obstacle, Vector3.zero),
+                new SpawnItem(SpawnKind.Obstacle, new Vector3(3.5f, 0f, 0f))),
+        };
+
+        private SpawnScheduler scheduler;
+        private SpawnOption[] options;
 
         private void Start()
         {
-            game.Session.StateChanged += OnStateChanged;
-            OnStateChanged(game.Session.State);
-        }
-
-        private void OnDestroy()
-        {
-            if (game != null && game.Session != null)
+            scheduler = new SpawnScheduler(game.Session.Rules, UnityRandomSource.Instance);
+            options = new SpawnOption[patterns.Length];
+            for (int i = 0; i < patterns.Length; i++)
             {
-                game.Session.StateChanged -= OnStateChanged;
+                options[i] = new SpawnOption(patterns[i].Weight, patterns[i].MinDifficulty);
             }
         }
 
-        private void OnStateChanged(GameState state)
+        private void Update()
         {
-            if (state == GameState.Playing && spawning == null)
-            {
-                spawning = StartCoroutine(SpawnLoop());
-            }
-            else if (state != GameState.Playing && spawning != null)
-            {
-                StopCoroutine(spawning);
-                spawning = null;
-            }
-        }
-
-        private IEnumerator SpawnLoop()
-        {
-            while (game.Session.IsPlaying)
-            {
-                yield return new WaitForSeconds(Random.Range(intervalRange.x, intervalRange.y));
-
-                if (game.Session.IsPlaying)
-                {
-                    Spawn(obstaclePrefab, obstacleSpawnPoint);
-                    Spawn(foodPrefab, foodSpawnPoint);
-                }
-            }
-
-            spawning = null;
-        }
-
-        private void Spawn(GameObject prefab, Vector3 position)
-        {
-            if (prefab == null)
+            GameSession session = game.Session;
+            if (!session.IsPlaying || !scheduler.Tick(Time.deltaTime, session.Difficulty))
             {
                 return;
             }
 
-            GameObject instance = Instantiate(prefab, position, prefab.transform.rotation);
-            if (instance.TryGetComponent(out ScrollLeft scroll))
+            int index = scheduler.Pick(options, session.Difficulty);
+            if (index >= 0)
             {
-                scroll.Init(game);
+                Spawn(patterns[index]);
             }
         }
 
-        private void OnValidate()
+        private void Spawn(SpawnPattern pattern)
         {
-            if (intervalRange.y < intervalRange.x)
+            foreach (SpawnItem item in pattern.Items)
             {
-                intervalRange.y = intervalRange.x;
+                GameObject prefab = item.Kind == SpawnKind.Obstacle ? obstaclePrefab : foodPrefab;
+                if (prefab == null)
+                {
+                    continue;
+                }
+
+                GameObject instance = Instantiate(prefab, spawnOrigin + item.Offset, prefab.transform.rotation);
+                if (instance.TryGetComponent(out ScrollLeft scroll))
+                {
+                    scroll.Init(game);
+                }
             }
         }
     }
