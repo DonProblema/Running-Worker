@@ -5,6 +5,7 @@ namespace RunningWorker.Core
     {
         Menu,
         Playing,
+        Paused,
         GameOver,
     }
 }

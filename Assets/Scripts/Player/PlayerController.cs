@@ -6,8 +6,9 @@ using UnityEngine.Serialization;
 namespace RunningWorker.Gameplay
 {
     /// <summary>
-    /// Physics and input for the runner: jumping, landing, crashing and collecting.
-    /// Presentation (animation, particles, audio) lives in <see cref="PlayerFeedback"/>.
+    /// Physics and input for the runner: jumping, landing and touching obstacles or food.
+    /// What a hit means is decided by the <see cref="GameManager"/>; presentation lives in
+    /// <see cref="PlayerFeedback"/>.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     [DisallowMultipleComponent]
@@ -26,13 +27,22 @@ namespace RunningWorker.Gameplay
         [SerializeField, Min(0f)] private float gravityMultiplier = 1.5f;
 
         private Rigidbody body;
+        private Collider[] colliders;
         private InputAction jumpAction;
         private bool controllable;
         private bool jumpRequested;
 
         public event Action Jumped;
         public event Action Landed;
-        public event Action Crashed;
+
+        /// <summary>Raised with the invulnerability seconds when the player loses a life.</summary>
+        public event Action<float> Damaged;
+
+        public event Action Died;
+
+        /// <summary>Raised when the player touches an obstacle; the game decides what it means.</summary>
+        public event Action<GameObject> ObstacleHit;
+
         public event Action<GameObject> Collected;
 
         public bool IsGrounded { get; private set; } = true;
@@ -49,9 +59,46 @@ namespace RunningWorker.Gameplay
             }
         }
 
+        /// <summary>The player lost a life: let the obstacle through and play the hurt feedback.</summary>
+        public void TakeDamage(GameObject obstacle, float invulnerableSeconds)
+        {
+            PassThrough(obstacle);
+            Damaged?.Invoke(invulnerableSeconds);
+        }
+
+        /// <summary>Stops colliding with the obstacle, so it does not block or hit the player again.</summary>
+        public void PassThrough(GameObject obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            foreach (Collider other in obstacle.GetComponentsInChildren<Collider>())
+            {
+                foreach (Collider own in colliders)
+                {
+                    Physics.IgnoreCollision(own, other);
+                }
+            }
+        }
+
+        public void Die()
+        {
+            if (IsDead)
+            {
+                return;
+            }
+
+            IsDead = true;
+            SetControllable(false);
+            Died?.Invoke();
+        }
+
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            colliders = GetComponentsInChildren<Collider>();
 
             if (actions == null)
             {
@@ -113,7 +160,12 @@ namespace RunningWorker.Gameplay
 
             if (other.CompareTag(FoodTag))
             {
-                Collect(other);
+                if (!IsDead)
+                {
+                    Collected?.Invoke(other);
+                }
+
+                Destroy(other);
                 return;
             }
 
@@ -132,25 +184,8 @@ namespace RunningWorker.Gameplay
             }
             else if (other.CompareTag(ObstacleTag))
             {
-                Crash();
+                ObstacleHit?.Invoke(other);
             }
-        }
-
-        private void Collect(GameObject item)
-        {
-            if (!IsDead)
-            {
-                Collected?.Invoke(item);
-            }
-
-            Destroy(item);
-        }
-
-        private void Crash()
-        {
-            IsDead = true;
-            SetControllable(false);
-            Crashed?.Invoke();
         }
     }
 }
