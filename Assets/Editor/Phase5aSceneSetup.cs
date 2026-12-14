@@ -309,7 +309,7 @@ internal static class Phase5aSceneSetup
 
         AnimationClip idle = LoadSubAsset<AnimationClip>(AnimationsPath + "idle.fbx", "Idle");
         idle.SampleAnimation(character, 0f);
-        ScaleToHeight(model, renderers);
+        ScaleToHeight(model, character);
 
         PlayerSkin skin = GetOrAdd<PlayerSkin>(player);
         SetArray(skin, "renderers", renderers);
@@ -331,33 +331,23 @@ internal static class Phase5aSceneSetup
         return skin;
     }
 
-    // Measures the posed, skinned vertices: renderer bounds are not updated outside play mode.
-    private static void ScaleToHeight(GameObject model, SkinnedMeshRenderer[] renderers)
+    // In Kenney's rest pose the head bone sits at 2.698 of the model's 3.765 units.
+    private const float HeadBoneRatio = 2.698f / 3.765f;
+
+    // Measured from the head bone after sampling a clip: bone transforms are exactly what the animator
+    // will produce, while mesh bounds and baked meshes outside play mode depend on import scale settings.
+    private static void ScaleToHeight(GameObject model, GameObject character)
     {
-        float bottom = float.MaxValue;
-        float top = float.MinValue;
-        var baked = new Mesh();
-        foreach (SkinnedMeshRenderer target in renderers)
+        Transform head = FindChild(character, "Head").transform;
+        float headHeight = head.position.y - character.transform.position.y;
+        if (headHeight <= 0.0001f)
         {
-            target.BakeMesh(baked);
-            foreach (Vector3 vertex in baked.vertices)
-            {
-                float height = target.transform.TransformPoint(vertex).y;
-                bottom = Mathf.Min(bottom, height);
-                top = Mathf.Max(top, height);
-            }
+            throw new InvalidOperationException($"Could not measure the runner model (head at {headHeight}).");
         }
 
-        Object.DestroyImmediate(baked);
-        float measured = top - bottom;
-        if (measured <= 0.001f)
-        {
-            throw new InvalidOperationException("Could not measure the runner model.");
-        }
-
-        float scale = TargetHeight / measured;
+        float scale = TargetHeight * HeadBoneRatio / headHeight;
         model.transform.localScale = Vector3.one * scale;
-        Debug.Log($"Runner model measured {measured:F3} units high when animated; scaled by {scale:F3}.");
+        Debug.Log($"Runner head bone measured at {headHeight:F4} units when animated; model scaled by {scale:F4}.");
     }
 
     // Kicked up behind the feet while running; the Player faces +X, so behind is the root's -Z.
