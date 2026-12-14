@@ -15,9 +15,7 @@ Unity + C#
 
 ## Assets Used
 
-Below are are list of tools used, and the precise things they were used for:
-
-- [Asphalt Materials](https://assetstore.unity.com/packages/2d/textures-materials/roads/asphalt-materials-141036) for street material
+Third-party assets, their sources and licenses: [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md).
 
 ## Acknowledgements
 
