@@ -1,35 +1,48 @@
-using System.Collections;
-using System.Collections.Generic;
+using RunningWorker.Core;
 using UnityEngine;
 
-public class MoveLeft : MonoBehaviour
+namespace RunningWorker.Gameplay
 {
-    private float speed = 20;
-    private PlayerController playerControllerScript;
-    private float leftBound = -15;
-
-    // Start is called before the first frame update
-    void Start()
+    /// <summary>
+    /// Scrolls the object to the left to fake forward motion. Stops when the run is over.
+    /// Spawned objects are destroyed once off screen; looping scenery (with a
+    /// <see cref="RepeatBackground"/>) is kept.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class ScrollLeft : MonoBehaviour
     {
-        playerControllerScript = GameObject.Find("Player").GetComponent<PlayerController>();
-    }
+        [SerializeField] private GameManager game;
+        [SerializeField, Min(0f)] private float speed = 20f;
+        [SerializeField] private float despawnX = -15f;
 
-    // Update is called once per frame
-    void Update()
-    {
-        if (!playerControllerScript.gameOver)
+        private bool despawnOffscreen;
+
+        /// <summary>Injects the game for objects created at runtime.</summary>
+        public void Init(GameManager gameManager) => game = gameManager;
+
+        private void Awake() => despawnOffscreen = !TryGetComponent(out RepeatBackground _);
+
+        private void Start()
         {
-            transform.Translate(Vector3.left * Time.deltaTime * speed);
+            if (game == null)
+            {
+                game = FindAnyObjectByType<GameManager>();
+            }
         }
 
-        if (transform.position.x < leftBound && gameObject.CompareTag("Obstacle"))
+        private void Update()
         {
-            Destroy(gameObject);
-        }
+            if (game != null && game.Session.State == GameState.GameOver)
+            {
+                return;
+            }
 
-        if (transform.position.x < leftBound && gameObject.CompareTag("Food"))
-        {
-            Destroy(gameObject);
+            transform.Translate(Vector3.left * (speed * Time.deltaTime), Space.World);
+
+            if (despawnOffscreen && transform.position.x < despawnX)
+            {
+                Destroy(gameObject);
+            }
         }
     }
 }

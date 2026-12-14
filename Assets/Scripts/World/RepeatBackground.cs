@@ -1,25 +1,27 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
-public class RepeatBackground : MonoBehaviour
+namespace RunningWorker.Gameplay
 {
-    private Vector3 startPos;
-    private float repeatWidth;
-
-    // Start is called before the first frame update
-    void Start()
+    /// <summary>Snaps scenery back to its start once it has scrolled half its width.</summary>
+    [RequireComponent(typeof(BoxCollider))]
+    [DisallowMultipleComponent]
+    public sealed class RepeatBackground : MonoBehaviour
     {
-        startPos = transform.position;
-        repeatWidth = GetComponent<BoxCollider>().size.x / 2;
-    }
+        private Vector3 startPosition;
+        private float repeatWidth;
 
-    // Update is called once per frame
-    void Update()
-    {
-        if (transform.position.x < startPos.x - repeatWidth)
+        private void Start()
         {
-            transform.position = startPos;
+            startPosition = transform.position;
+            repeatWidth = GetComponent<BoxCollider>().size.x / 2f;
+        }
+
+        private void Update()
+        {
+            if (transform.position.x < startPosition.x - repeatWidth)
+            {
+                transform.position = startPosition;
+            }
         }
     }
 }

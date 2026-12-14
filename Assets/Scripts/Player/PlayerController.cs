@@ -1,121 +1,156 @@
-using System.Collections;
-using System.Collections.Generic;
+using System;
 using UnityEngine;
-using UnityEngine.SceneManagement;
-using TMPro;
-using UnityEngine.UI;
+using UnityEngine.InputSystem;
+using UnityEngine.Serialization;
 
-public class PlayerController : MonoBehaviour
+namespace RunningWorker.Gameplay
 {
-    private Rigidbody playerRb;
-    private Animator playerAnim;
-    private AudioSource playerAudio;
-    public ParticleSystem explosionParticle;
-    public ParticleSystem dirtParticle;
-    public AudioClip jumpSound;
-    public AudioClip crashSound;
-    public TextMeshProUGUI gameOverText;
-    public TextMeshProUGUI titleText;
-    public TextMeshProUGUI scoreText;
-    public Button restartButton;
-    public Button startButton;
-    private SpawnManager spawnManagerScript;
-    private float gravity = 9.8f;
-    public float jumpForce;
-    public float gravityModifier;
-    public bool isOnGround = true;
-    public bool gameOver = false;
-    public bool isGameActive = false;
-    public int score = 0;
-
-    // Start is called before the first frame update
-    void Start()
+    /// <summary>
+    /// Physics and input for the runner: jumping, landing, crashing and collecting.
+    /// Presentation (animation, particles, audio) lives in <see cref="PlayerFeedback"/>.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody))]
+    [DisallowMultipleComponent]
+    public sealed class PlayerController : MonoBehaviour
     {
-        spawnManagerScript = GameObject.Find("SpawnManager").GetComponent<SpawnManager>();
-        playerRb = GetComponent<Rigidbody>();
-        playerAnim = GetComponent<Animator>();
-        playerAudio = GetComponent<AudioSource>();
-        Physics.gravity *= gravityModifier;
-    }
+        private const string JumpActionPath = "Gameplay/Jump";
+        private const string GroundTag = "Ground";
+        private const string ObstacleTag = "Obstacle";
+        private const string FoodTag = "Food";
 
-    // Update is called once per frame
-    void Update()
-    {
-        if (Input.GetKeyDown(KeyCode.Space) && isOnGround && !gameOver && isGameActive)
+        [SerializeField] private InputActionAsset actions;
+        [SerializeField, Min(0f)] private float jumpForce = 550f;
+
+        [Tooltip("Gravity scale applied to this body only, so other rigidbodies keep normal gravity.")]
+        [FormerlySerializedAs("gravityModifier")]
+        [SerializeField, Min(0f)] private float gravityMultiplier = 1.5f;
+
+        private Rigidbody body;
+        private InputAction jumpAction;
+        private bool controllable;
+        private bool jumpRequested;
+
+        public event Action Jumped;
+        public event Action Landed;
+        public event Action Crashed;
+        public event Action<GameObject> Collected;
+
+        public bool IsGrounded { get; private set; } = true;
+
+        public bool IsDead { get; private set; }
+
+        /// <summary>Enables or disables player input; the game manager drives this from the game state.</summary>
+        public void SetControllable(bool value)
         {
-            Jump();
+            controllable = value && !IsDead;
+            if (!controllable)
+            {
+                jumpRequested = false;
+            }
         }
 
-        if (Input.GetKeyDown(KeyCode.R) && gameOver)
+        private void Awake()
         {
-            RestartGame();
+            body = GetComponent<Rigidbody>();
+
+            if (actions == null)
+            {
+                throw new InvalidOperationException($"{nameof(PlayerController)} needs an input actions asset.");
+            }
+
+            jumpAction = actions.FindAction(JumpActionPath, throwIfNotFound: true);
         }
-    }
 
-    private void Jump()
-    {
-        playerRb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-        isOnGround = false;
-        playerAnim.SetTrigger("Jump_trig");
-        dirtParticle.Stop();
-        playerAudio.PlayOneShot(jumpSound, 0.5f);
-    }
-
-    private void OnCollisionEnter(Collision collision)
-    {
-        if (collision.gameObject.CompareTag("Ground") && !gameOver)
+        private void OnEnable()
         {
-            isOnGround = true;
-            dirtParticle.Play();
+            jumpAction.performed += OnJumpPerformed;
+            jumpAction.Enable();
         }
-        else if (collision.gameObject.CompareTag("Obstacle"))
+
+        private void OnDisable()
         {
-            GameOver();
+            jumpAction.performed -= OnJumpPerformed;
+            jumpAction.Disable();
         }
-        
-        if (collision.gameObject.CompareTag("Food"))
+
+        private void FixedUpdate()
         {
-            ScorePoint();
-            Destroy(collision.gameObject);
+            if (gravityMultiplier != 1f && body.useGravity)
+            {
+                body.AddForce(Physics.gravity * (gravityMultiplier - 1f), ForceMode.Acceleration);
+            }
+
+            if (jumpRequested)
+            {
+                jumpRequested = false;
+                Jump();
+            }
         }
-    }
 
-    public void StartGame()
-    {
-        isGameActive = true;
-        score = 0;
-        titleText.gameObject.SetActive(false);
-        startButton.gameObject.SetActive(false);
-        scoreText.text = "Score: " + score;
-        scoreText.gameObject.SetActive(true);
-        spawnManagerScript.StartSpawning();
-    }
+        private void OnJumpPerformed(InputAction.CallbackContext context)
+        {
+            if (controllable && IsGrounded)
+            {
+                jumpRequested = true;
+            }
+        }
 
-    private void GameOver()
-    {
-        gameOver = true;
-        explosionParticle.Play();
-        playerAnim.SetBool("Death_b", true);
-        playerAnim.SetInteger("DeathType_int", 1);
-        dirtParticle.Stop();
-        playerAudio.PlayOneShot(crashSound, 0.6f);
-        gameOverText.gameObject.SetActive(true);
-        restartButton.gameObject.SetActive(true);
-    }
+        private void Jump()
+        {
+            if (!controllable || !IsGrounded)
+            {
+                return;
+            }
 
-    public void RestartGame()
-    {
-        Physics.gravity = new Vector3(0, -gravity, 0);
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-        //SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-        //SceneManager.LoadScene("Scenes/" + SceneManager.GetActiveScene().name);
-        //SceneManager.LoadScene("Prototype 3");
-    }
+            body.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+            IsGrounded = false;
+            Jumped?.Invoke();
+        }
 
-    private void ScorePoint()
-    {
-        score += 1;
-        scoreText.text = "Score: " + score;
-        Debug.Log(score);
+        private void OnCollisionEnter(Collision collision)
+        {
+            GameObject other = collision.gameObject;
+
+            if (other.CompareTag(FoodTag))
+            {
+                Collect(other);
+                return;
+            }
+
+            if (IsDead)
+            {
+                return;
+            }
+
+            if (other.CompareTag(GroundTag))
+            {
+                if (!IsGrounded)
+                {
+                    IsGrounded = true;
+                    Landed?.Invoke();
+                }
+            }
+            else if (other.CompareTag(ObstacleTag))
+            {
+                Crash();
+            }
+        }
+
+        private void Collect(GameObject item)
+        {
+            if (!IsDead)
+            {
+                Collected?.Invoke(item);
+            }
+
+            Destroy(item);
+        }
+
+        private void Crash()
+        {
+            IsDead = true;
+            SetControllable(false);
+            Crashed?.Invoke();
+        }
     }
 }

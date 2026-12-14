@@ -1,50 +1,85 @@
 using System.Collections;
-using System.Collections.Generic;
+using RunningWorker.Core;
 using UnityEngine;
 
-public class SpawnManager : MonoBehaviour
+namespace RunningWorker.Gameplay
 {
-    public GameObject[] objectPrefab;
-    private Vector3 spawnPosObstacle = new Vector3(25, 0, 0);
-    private Vector3 spawnPosFood = new Vector3(25, 5, 0);
-    private float startDelay = 2;
-    private float repeatRate;
-    private PlayerController playerControllerScript;
-
-    // Start is called before the first frame update
-    void Start()
+    /// <summary>Spawns an obstacle with food above it at random intervals while a run is active.</summary>
+    [DisallowMultipleComponent]
+    public sealed class ObstacleSpawner : MonoBehaviour
     {
-        playerControllerScript = GameObject.Find("Player").GetComponent<PlayerController>();        
-    }
+        [SerializeField] private GameManager game;
+        [SerializeField] private GameObject obstaclePrefab;
+        [SerializeField] private GameObject foodPrefab;
+        [SerializeField] private Vector3 obstacleSpawnPoint = new Vector3(25f, 0f, 0f);
+        [SerializeField] private Vector3 foodSpawnPoint = new Vector3(25f, 5f, 0f);
+        [SerializeField] private Vector2 intervalRange = new Vector2(1.5f, 5f);
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+        private Coroutine spawning;
 
-    public void StartSpawning()
-    {
-        //InvokeRepeating("SpawnObstacle", startDelay, Random.Range(2, 5));
-        StartCoroutine(SpawnObstacle());
-    }
-
-    IEnumerator SpawnObstacle()
-    {
-        while (playerControllerScript.isGameActive)
+        private void Start()
         {
-            repeatRate = Random.Range(1.5f, 5);
-            yield return new WaitForSeconds(repeatRate);
-            if (!playerControllerScript.gameOver && playerControllerScript.isGameActive)
+            game.Session.StateChanged += OnStateChanged;
+            OnStateChanged(game.Session.State);
+        }
+
+        private void OnDestroy()
+        {
+            if (game != null && game.Session != null)
             {
-                Instantiate(objectPrefab[0], spawnPosObstacle, objectPrefab[0].transform.rotation);
-                Instantiate(objectPrefab[1], spawnPosFood, objectPrefab[1].transform.rotation);
+                game.Session.StateChanged -= OnStateChanged;
             }
         }
-    }
 
-    void SpawnFood()
-    {
+        private void OnStateChanged(GameState state)
+        {
+            if (state == GameState.Playing && spawning == null)
+            {
+                spawning = StartCoroutine(SpawnLoop());
+            }
+            else if (state != GameState.Playing && spawning != null)
+            {
+                StopCoroutine(spawning);
+                spawning = null;
+            }
+        }
 
+        private IEnumerator SpawnLoop()
+        {
+            while (game.Session.IsPlaying)
+            {
+                yield return new WaitForSeconds(Random.Range(intervalRange.x, intervalRange.y));
+
+                if (game.Session.IsPlaying)
+                {
+                    Spawn(obstaclePrefab, obstacleSpawnPoint);
+                    Spawn(foodPrefab, foodSpawnPoint);
+                }
+            }
+
+            spawning = null;
+        }
+
+        private void Spawn(GameObject prefab, Vector3 position)
+        {
+            if (prefab == null)
+            {
+                return;
+            }
+
+            GameObject instance = Instantiate(prefab, position, prefab.transform.rotation);
+            if (instance.TryGetComponent(out ScrollLeft scroll))
+            {
+                scroll.Init(game);
+            }
+        }
+
+        private void OnValidate()
+        {
+            if (intervalRange.y < intervalRange.x)
+            {
+                intervalRange.y = intervalRange.x;
+            }
+        }
     }
 }
