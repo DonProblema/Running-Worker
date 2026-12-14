@@ -26,6 +26,8 @@ and is being rebuilt into a small, production-minded game.
 - **Best score.** Saved on the device.
 - **Feel.** Random 8-bit music track per run, varied jump and crash sounds, a pickup sound whose pitch
   climbs with the combo, a chime for extra lives, and a camera shake on hits.
+- **Skins.** Pick the runner's look in the menu. Six skins, unlocked by reaching a best score; the choice is
+  saved on the device. Locked skins are previewed as a silhouette with the score that unlocks them.
 
 All numbers are tunable in the Inspector, on the `GameManager` (`Tuning`) and the `ObstacleSpawner` (`Patterns`).
 
@@ -35,15 +37,19 @@ All numbers are tunable in the Inspector, on the `GameManager` (`Tuning`) and th
 Assets/
 ├── Input/RunningWorker.inputactions   Input System actions (Gameplay map)
 ├── Scripts/                           RunningWorker assembly
-│   ├── Core/        GameSession, GameRules, SpawnScheduler: engine-agnostic rules (unit tested)
+│   ├── Core/        GameSession, GameRules, SpawnScheduler, SkinSelection: engine-agnostic rules (unit tested)
 │   ├── Game/        GameManager (owns and ticks the session), GameTuning, best score storage
-│   ├── Player/      PlayerController (physics + input), PlayerFeedback (animation, FX, audio)
+│   ├── Player/      PlayerController (physics + input), PlayerFeedback (animation, FX, audio), PlayerSkin
+│   ├── Skins/       CharacterSkin and SkinCatalog assets, saved choice
 │   ├── World/       ScrollLeft, RepeatBackground, ObstacleSpawner, SpawnPattern
 │   ├── Audio/       GameAudio: music and run event sounds
 │   ├── Effects/     CameraShake: trauma-based shake on hits
-│   └── UI/          GameHud (panels per state), StatsView, LivesView, ComboView
+│   └── UI/          GameHud (panels per state), StatsView, LivesView, ComboView, SkinPicker
+├── Characters/                        Runner animator controller and material
+├── Skins/                             One asset per skin, the catalog, and the skins made for this game
+├── ThirdParty/Kenney/                 CC0 character, animations, particles and sounds
 └── Tests/EditMode/  NUnit tests for the core rules
-tools/generate_assets.py               Generates the original heart sprite and sound effects
+tools/generate_assets.py               Generates the heart sprite, sound effects and the original skins
 ```
 
 - **State lives in one place.** `GameSession` holds the run state (`Menu → Playing ⇄ Paused → GameOver`),
@@ -56,6 +62,9 @@ tools/generate_assets.py               Generates the original heart sprite and s
   is never mutated and does not need resetting between runs.
 - **Input System.** Keyboard, gamepad and touch share the same actions, ready for WebGL and mobile.
   A tap on a HUD button never also triggers a jump.
+- **Skins are data.** Each skin is a `CharacterSkin` asset (texture, unlock score, optional store item for
+  Liveforge). All skins share one model and one material; the texture is swapped with a property block, so
+  no material copies are made. Which skins are unlocked and what the picker shows is decided by `SkinSelection`.
 - **Small views over one big HUD script.** Each HUD view listens to the session events it needs and only
   rebuilds text when a value changes. The canvas scales with the screen (1280×720 reference).
 
@@ -74,6 +83,8 @@ tools/generate_assets.py               Generates the original heart sprite and s
 3. Liveforge integration: guest sign-in, signed matches, live leaderboard, daily reward, store
 4. Publishing: WebGL build, CI with GameCI, playable link
 5. Art: replace course assets with CC0 assets
+   - ~~Character: animated Kenney runner, skins, particles and sounds~~
+   - World: obstacles, food, background themes and music
 
 ## Assets used
 
