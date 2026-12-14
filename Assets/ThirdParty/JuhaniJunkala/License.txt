@@ -1,0 +1,10 @@
+Chiptune Adventures, by Juhani Junkala (SubspaceAudio)
+
+Source: https://opengameart.org/content/4-chiptunes-adventure
+License: Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+Files used, renamed from the original pack:
+  stage-1.ogg     "1. Stage 1"
+  stage-2.ogg     "2. Stage 2"
+  boss-fight.ogg  "3. Boss Fight"
