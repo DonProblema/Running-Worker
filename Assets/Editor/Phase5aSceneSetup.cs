@@ -31,9 +31,10 @@ internal static class Phase5aSceneSetup
     private const string EffectsFolder = "Assets/Effects";
     private const string FontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
     private const string ModelName = "Model";
+    private const string CharacterName = "Character";
 
-    // The old collider is 3.13 units high: the new model is scaled to fill it.
-    private const float TargetHeight = 3.1f;
+    // The old collider is 3.13 units high: the new model is scaled to about fill it.
+    private const float TargetHeight = 3.2f;
 
     // The Kenney model faces +Z; the Player root is turned 90 degrees, so the runner faces +X.
     private const float ModelYaw = 0f;
@@ -272,20 +273,28 @@ internal static class Phase5aSceneSetup
         DestroyAll<Renderer>(player);
         DestroyAll<MeshFilter>(player);
 
-        var model = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(ModelPath));
-        model.name = ModelName;
+        // The clips animate the bones' scale, so the size is set on a parent the animator never touches,
+        // and measured in an animated pose rather than the import pose.
+        var model = new GameObject(ModelName);
         model.transform.SetParent(player.transform, false);
         model.transform.localPosition = Vector3.zero;
         model.transform.localRotation = Quaternion.Euler(0f, ModelYaw, 0f);
         model.transform.localScale = Vector3.one;
 
-        Animator animator = GetOrAdd<Animator>(model);
+        var character = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(ModelPath));
+        character.name = CharacterName;
+        character.transform.SetParent(model.transform, false);
+        character.transform.localPosition = Vector3.zero;
+        character.transform.localRotation = Quaternion.identity;
+        character.transform.localScale = Vector3.one;
+
+        Animator animator = GetOrAdd<Animator>(character);
         animator.runtimeAnimatorController = controller;
         animator.avatar = avatar;
         animator.applyRootMotion = false;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-        SkinnedMeshRenderer[] renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        SkinnedMeshRenderer[] renderers = character.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         if (renderers.Length == 0)
         {
             throw new InvalidOperationException($"'{ModelPath}' has no skinned mesh.");
@@ -298,6 +307,8 @@ internal static class Phase5aSceneSetup
             target.sharedMaterials = materials;
         }
 
+        AnimationClip idle = LoadSubAsset<AnimationClip>(AnimationsPath + "idle.fbx", "Idle");
+        idle.SampleAnimation(character, 0f);
         ScaleToHeight(model, renderers);
 
         PlayerSkin skin = GetOrAdd<PlayerSkin>(player);
@@ -320,22 +331,33 @@ internal static class Phase5aSceneSetup
         return skin;
     }
 
+    // Measures the posed, skinned vertices: renderer bounds are not updated outside play mode.
     private static void ScaleToHeight(GameObject model, SkinnedMeshRenderer[] renderers)
     {
-        Bounds bounds = renderers[0].bounds;
+        float bottom = float.MaxValue;
+        float top = float.MinValue;
+        var baked = new Mesh();
         foreach (SkinnedMeshRenderer target in renderers)
         {
-            bounds.Encapsulate(target.bounds);
+            target.BakeMesh(baked);
+            foreach (Vector3 vertex in baked.vertices)
+            {
+                float height = target.transform.TransformPoint(vertex).y;
+                bottom = Mathf.Min(bottom, height);
+                top = Mathf.Max(top, height);
+            }
         }
 
-        if (bounds.size.y <= 0.01f)
+        Object.DestroyImmediate(baked);
+        float measured = top - bottom;
+        if (measured <= 0.001f)
         {
             throw new InvalidOperationException("Could not measure the runner model.");
         }
 
-        float scale = TargetHeight / bounds.size.y;
+        float scale = TargetHeight / measured;
         model.transform.localScale = Vector3.one * scale;
-        Debug.Log($"Runner model measured {bounds.size.y:F2} units high; scaled by {scale:F3}.");
+        Debug.Log($"Runner model measured {measured:F3} units high when animated; scaled by {scale:F3}.");
     }
 
     // Kicked up behind the feet while running; the Player faces +X, so behind is the root's -Z.
@@ -463,6 +485,7 @@ internal static class Phase5aSceneSetup
         TextMeshProUGUI lockText = CloneText(textTemplate, menuPanel, "Skin Lock Text", "Reach 0 points to unlock", 20f,
             bottom, new Vector2(0f, 76f), new Vector2(600f, 30f));
         lockText.color = new Color(1f, 0.84f, 0.29f);
+        lockText.gameObject.SetActive(false);
         Button previous = CloneButton(buttonTemplate, menuPanel, "Previous Skin Button", "<",
             bottom, new Vector2(-170f, 106f), new Vector2(56f, 56f));
         Button next = CloneButton(buttonTemplate, menuPanel, "Next Skin Button", ">",
