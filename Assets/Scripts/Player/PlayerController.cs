@@ -181,20 +181,26 @@ namespace RunningWorker.Gameplay
             Jumped?.Invoke();
         }
 
+        // Food is a trigger: a solid collider would stop the jump halfway, like hitting a ceiling.
+        private void OnTriggerEnter(Collider other)
+        {
+            GameObject item = other.gameObject;
+            if (!item.CompareTag(FoodTag))
+            {
+                return;
+            }
+
+            if (!IsDead)
+            {
+                Collected?.Invoke(item);
+            }
+
+            Destroy(item);
+        }
+
         private void OnCollisionEnter(Collision collision)
         {
             GameObject other = collision.gameObject;
-
-            if (other.CompareTag(FoodTag))
-            {
-                if (!IsDead)
-                {
-                    Collected?.Invoke(other);
-                }
-
-                Destroy(other);
-                return;
-            }
 
             if (IsDead)
             {
