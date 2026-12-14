@@ -89,13 +89,15 @@ internal static class Phase5aSceneSetup
 
     // ---- Assets ----------------------------------------------------------------------------------------
 
-    // The Kenney files are in centimeters with a 100x scale on their "Root" node, and every clip animates
-    // that scale. Converting units would shrink the model's Root but not the clips' curves, so the runner
-    // grew 100x once animated. Without the conversion both agree; the size is set on the parent instead.
+    // The Kenney files are in centimeters with a 100x scale on their single "Root" node, and every clip
+    // animates that node. By default Unity folds a single root node into the model's own transform, where
+    // the clips then override the scale and rotation; keeping the hierarchy and skipping unit conversion
+    // leaves "Root" as a child with the same values in the model and the clips. The size is set on the parent.
     private static Avatar ImportModel()
     {
         ModelImporter model = GetModelImporter(ModelPath);
         model.useFileScale = false;
+        model.preserveHierarchy = true;
         model.animationType = ModelImporterAnimationType.Generic;
         model.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         model.importAnimation = false;
@@ -110,6 +112,7 @@ internal static class Phase5aSceneSetup
         string path = AnimationsPath + file;
         ModelImporter importer = GetModelImporter(path);
         importer.useFileScale = false;
+        importer.preserveHierarchy = true;
         importer.animationType = ModelImporterAnimationType.Generic;
         importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
         importer.sourceAvatar = avatar;
