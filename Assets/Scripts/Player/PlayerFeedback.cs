@@ -10,15 +10,20 @@ namespace RunningWorker.Gameplay
     public sealed class PlayerFeedback : MonoBehaviour
     {
         private static readonly int JumpTrigger = Animator.StringToHash("Jump_trig");
+        private static readonly int RunningBool = Animator.StringToHash("Running_b");
+        private static readonly int GroundedBool = Animator.StringToHash("Grounded_b");
         private static readonly int DeathBool = Animator.StringToHash("Death_b");
-        private static readonly int DeathTypeInt = Animator.StringToHash("DeathType_int");
 
         [SerializeField] private Animator animator;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private ParticleSystem dirtParticle;
         [SerializeField] private ParticleSystem explosionParticle;
+        [Tooltip("Played when a life is lost; the explosion is kept for the final crash.")]
+        [SerializeField] private ParticleSystem hitParticle;
         [SerializeField] private AudioClip[] jumpClips = System.Array.Empty<AudioClip>();
         [SerializeField] private AudioClip[] crashClips = System.Array.Empty<AudioClip>();
+        [Tooltip("Played on the final crash; falls back to the crash clips when empty.")]
+        [SerializeField] private AudioClip[] deathClips = System.Array.Empty<AudioClip>();
         [Tooltip("Random pitch variation, so repeated sounds do not feel mechanical.")]
         [SerializeField, Range(0f, 0.3f)] private float pitchJitter = 0.06f;
         [SerializeField, Range(0f, 1f)] private float jumpVolume = 0.5f;
@@ -47,6 +52,7 @@ namespace RunningWorker.Gameplay
 
         private void OnEnable()
         {
+            player.ControllableChanged += OnControllableChanged;
             player.Jumped += OnJumped;
             player.Landed += OnLanded;
             player.Damaged += OnDamaged;
@@ -55,6 +61,7 @@ namespace RunningWorker.Gameplay
 
         private void OnDisable()
         {
+            player.ControllableChanged -= OnControllableChanged;
             player.Jumped -= OnJumped;
             player.Landed -= OnLanded;
             player.Damaged -= OnDamaged;
@@ -62,10 +69,31 @@ namespace RunningWorker.Gameplay
             StopBlinking();
         }
 
+        // Idle in the menu, running once the run starts. A pause never goes back to idle: time is frozen,
+        // and a restart reloads the scene.
+        private void OnControllableChanged(bool controllable)
+        {
+            if (!controllable)
+            {
+                return;
+            }
+
+            if (animator != null)
+            {
+                animator.SetBool(RunningBool, true);
+            }
+
+            if (dirtParticle != null && player.IsGrounded)
+            {
+                dirtParticle.Play();
+            }
+        }
+
         private void OnJumped()
         {
             if (animator != null)
             {
+                animator.SetBool(GroundedBool, false);
                 animator.SetTrigger(JumpTrigger);
             }
 
@@ -79,6 +107,11 @@ namespace RunningWorker.Gameplay
 
         private void OnLanded()
         {
+            if (animator != null)
+            {
+                animator.SetBool(GroundedBool, true);
+            }
+
             if (dirtParticle != null)
             {
                 dirtParticle.Play();
@@ -87,6 +120,11 @@ namespace RunningWorker.Gameplay
 
         private void OnDamaged(float invulnerableSeconds)
         {
+            if (hitParticle != null)
+            {
+                hitParticle.Play();
+            }
+
             PlayOneShot(crashClips, hurtVolume);
             StopBlinking();
             blinking = StartCoroutine(Blink(invulnerableSeconds));
@@ -99,7 +137,6 @@ namespace RunningWorker.Gameplay
             if (animator != null)
             {
                 animator.SetBool(DeathBool, true);
-                animator.SetInteger(DeathTypeInt, 1);
             }
 
             if (dirtParticle != null)
@@ -112,7 +149,7 @@ namespace RunningWorker.Gameplay
                 explosionParticle.Play();
             }
 
-            PlayOneShot(crashClips, crashVolume);
+            PlayOneShot(deathClips.Length > 0 ? deathClips : crashClips, crashVolume);
         }
 
         private IEnumerator Blink(float seconds)

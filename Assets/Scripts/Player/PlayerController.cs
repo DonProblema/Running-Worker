@@ -35,6 +35,9 @@ namespace RunningWorker.Gameplay
         private bool jumpPressedByPointer;
         private bool jumpRequested;
 
+        /// <summary>Raised when input is enabled or disabled: the run started, paused, resumed or ended.</summary>
+        public event Action<bool> ControllableChanged;
+
         public event Action Jumped;
         public event Action Landed;
 
@@ -55,12 +58,19 @@ namespace RunningWorker.Gameplay
         /// <summary>Enables or disables player input; the game manager drives this from the game state.</summary>
         public void SetControllable(bool value)
         {
-            controllable = value && !IsDead;
+            bool next = value && !IsDead;
+            bool changed = next != controllable;
+            controllable = next;
             if (!controllable)
             {
                 jumpPressed = false;
                 jumpPressedByPointer = false;
                 jumpRequested = false;
+            }
+
+            if (changed)
+            {
+                ControllableChanged?.Invoke(controllable);
             }
         }
 
