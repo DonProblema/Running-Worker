@@ -28,6 +28,10 @@ namespace RunningWorker.Gameplay
 
         public void StartGame() => Session.Start();
 
+        public void Pause() => Session.Pause();
+
+        public void Resume() => Session.Resume();
+
         public void TogglePause() => Session.TogglePause();
 
         public void Restart()

@@ -17,8 +17,10 @@ namespace RunningWorker.Gameplay
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private ParticleSystem dirtParticle;
         [SerializeField] private ParticleSystem explosionParticle;
-        [SerializeField] private AudioClip jumpClip;
-        [SerializeField] private AudioClip crashClip;
+        [SerializeField] private AudioClip[] jumpClips = System.Array.Empty<AudioClip>();
+        [SerializeField] private AudioClip[] crashClips = System.Array.Empty<AudioClip>();
+        [Tooltip("Random pitch variation, so repeated sounds do not feel mechanical.")]
+        [SerializeField, Range(0f, 0.3f)] private float pitchJitter = 0.06f;
         [SerializeField, Range(0f, 1f)] private float jumpVolume = 0.5f;
         [SerializeField, Range(0f, 1f)] private float crashVolume = 0.6f;
         [SerializeField, Range(0f, 1f)] private float hurtVolume = 0.4f;
@@ -72,7 +74,7 @@ namespace RunningWorker.Gameplay
                 dirtParticle.Stop();
             }
 
-            PlayOneShot(jumpClip, jumpVolume);
+            PlayOneShot(jumpClips, jumpVolume);
         }
 
         private void OnLanded()
@@ -85,7 +87,7 @@ namespace RunningWorker.Gameplay
 
         private void OnDamaged(float invulnerableSeconds)
         {
-            PlayOneShot(crashClip, hurtVolume);
+            PlayOneShot(crashClips, hurtVolume);
             StopBlinking();
             blinking = StartCoroutine(Blink(invulnerableSeconds));
         }
@@ -110,7 +112,7 @@ namespace RunningWorker.Gameplay
                 explosionParticle.Play();
             }
 
-            PlayOneShot(crashClip, crashVolume);
+            PlayOneShot(crashClips, crashVolume);
         }
 
         private IEnumerator Blink(float seconds)
@@ -148,10 +150,12 @@ namespace RunningWorker.Gameplay
             }
         }
 
-        private void PlayOneShot(AudioClip clip, float volume)
+        private void PlayOneShot(AudioClip[] clips, float volume)
         {
+            AudioClip clip = AudioUtil.PickRandom(clips);
             if (audioSource != null && clip != null)
             {
+                audioSource.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
                 audioSource.PlayOneShot(clip, volume);
             }
         }
