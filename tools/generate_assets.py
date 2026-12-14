@@ -1,4 +1,4 @@
-"""Generates the original HUD and sound assets in Assets/ (heart sprite, collect and extra-life sounds).
+"""Generates the original assets in Assets/: heart sprite, sounds, skins and parallax background layers.
 
 Usage: python3 tools/generate_assets.py Assets
 Requires numpy and Pillow. Output is deterministic, so regenerating does not change the files.
@@ -152,3 +152,47 @@ def neon_runner_skin():
 
 worker_skin()
 neon_runner_skin()
+
+
+# --- Parallax layers split from Kenney's CC0 "Background Elements Remastered" color backgrounds ------------------
+# Each background has pale, sky-colored scenery at the back and a colored foreground. The foreground becomes the
+# near layer; in the far layer it is painted over with the surrounding pale scenery, so the two
+# layers can scroll at different speeds without the foreground showing twice.
+BACKGROUNDS_IN = f"{root}/ThirdParty/Kenney/Backgrounds"
+BACKGROUNDS_OUT = f"{root}/Environment/Backgrounds"
+THEMES = {"grass": "ColorGrass", "forest": "ColorForest", "fall": "ColorFall", "desert": "ColorDesert"}
+
+
+def split_background(theme, source):
+    rgb = np.array(Image.open(f"{BACKGROUNDS_IN}/background{source}.png").convert("RGB"))
+    r, g, b = (rgb[..., i].astype(int) for i in range(3))
+    pale = (b >= 240) & (b >= r)
+
+    near = np.zeros(rgb.shape[:2] + (4,), np.uint8)
+    near[..., :3] = rgb
+    near[..., 3] = np.where(pale, 0, 255)
+
+    # Fill the foreground in each row from the nearest pale pixel in that row (the image tiles horizontally);
+    # rows with no pale pixel at all take the filled row above.
+    far = rgb.copy()
+    width = far.shape[1]
+    for row in range(far.shape[0]):
+        keep = np.flatnonzero(pale[row])
+        if keep.size == 0:
+            far[row] = far[row - 1]
+            continue
+        columns = np.arange(width)
+        extended = np.concatenate([keep - width, keep, keep + width])
+        nearest = extended[np.abs(columns[:, None] - extended[None, :]).argmin(axis=1)] % width
+        far[row] = rgb[row, nearest]
+
+    Image.fromarray(near, "RGBA").save(f"{BACKGROUNDS_OUT}/{theme}-near.png", optimize=True)
+    Image.fromarray(far, "RGB").save(f"{BACKGROUNDS_OUT}/{theme}-far.png", optimize=True)
+    ground = rgb[-1].reshape(-1, 3).mean(axis=0)
+    print(f"{theme}: ground color {tuple(int(c) for c in ground)}")
+
+
+import os
+os.makedirs(BACKGROUNDS_OUT, exist_ok=True)
+for theme_name, source_name in THEMES.items():
+    split_background(theme_name, source_name)
