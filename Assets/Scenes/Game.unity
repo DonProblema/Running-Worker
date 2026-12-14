@@ -1376,11 +1376,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: RunningWorker::RunningWorker.Gameplay.CameraShake
   game: {fileID: 1389140046}
-  hitTrauma: 0.5
+  hitTrauma: 0.6
   deathTrauma: 0.9
   decayPerSecond: 1.5
-  maxOffset: 0.3
-  maxRollDegrees: 1.5
+  maxOffset: 1.2
+  maxRollDegrees: 2.5
   frequency: 22
 --- !u!114 &534669908
 MonoBehaviour:
