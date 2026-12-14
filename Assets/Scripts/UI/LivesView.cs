@@ -88,7 +88,7 @@ namespace RunningWorker.UI
             }
 
             progressFill.anchorMax = new Vector2((float)session.FoodTowardsLife / session.FoodPerLife, 1f);
-            progressText.SetText("Next life {0}/{1}", session.FoodTowardsLife, session.FoodPerLife);
+            progressText.SetText("Next life {0}/{1}", (float)session.FoodTowardsLife, session.FoodPerLife);
         }
     }
 }
