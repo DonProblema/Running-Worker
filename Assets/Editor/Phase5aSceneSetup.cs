@@ -89,9 +89,13 @@ internal static class Phase5aSceneSetup
 
     // ---- Assets ----------------------------------------------------------------------------------------
 
+    // The Kenney files are in centimeters with a 100x scale on their "Root" node, and every clip animates
+    // that scale. Converting units would shrink the model's Root but not the clips' curves, so the runner
+    // grew 100x once animated. Without the conversion both agree; the size is set on the parent instead.
     private static Avatar ImportModel()
     {
         ModelImporter model = GetModelImporter(ModelPath);
+        model.useFileScale = false;
         model.animationType = ModelImporterAnimationType.Generic;
         model.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         model.importAnimation = false;
@@ -105,6 +109,7 @@ internal static class Phase5aSceneSetup
     {
         string path = AnimationsPath + file;
         ModelImporter importer = GetModelImporter(path);
+        importer.useFileScale = false;
         importer.animationType = ModelImporterAnimationType.Generic;
         importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
         importer.sourceAvatar = avatar;
