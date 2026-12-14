@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 033029208dcc3ee41b02017cd74931cf, type: 3}
+  m_Name: neon-runner
+  m_EditorClassIdentifier: RunningWorker::RunningWorker.Gameplay.CharacterSkin
+  id: neon-runner
+  displayName: Neon Runner
+  texture: {fileID: 2800000, guid: 1852e529b2bb8fa4bbba2e4f3aa914ba, type: 3}
+  requiredBestScore: 9000
+  storeSku: skin-neon-runner

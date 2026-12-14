@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 033029208dcc3ee41b02017cd74931cf, type: 3}
+  m_Name: worker
+  m_EditorClassIdentifier: RunningWorker::RunningWorker.Gameplay.CharacterSkin
+  id: worker
+  displayName: Worker
+  texture: {fileID: 2800000, guid: 2410d174ab17ae64b9bfc4b24f6d4d2c, type: 3}
+  requiredBestScore: 0
+  storeSku: 
