@@ -8,8 +8,10 @@ namespace RunningWorker.Gameplay
     public sealed class ObstacleSpawner : MonoBehaviour
     {
         [SerializeField] private GameManager game;
-        [SerializeField] private GameObject obstaclePrefab;
-        [SerializeField] private GameObject foodPrefab;
+        [Tooltip("One is picked at random for each pattern.")]
+        [SerializeField] private GameObject[] obstaclePrefabs = System.Array.Empty<GameObject>();
+        [Tooltip("One is picked at random for each pattern, so a food arc is all the same food.")]
+        [SerializeField] private GameObject[] foodPrefabs = System.Array.Empty<GameObject>();
         [SerializeField] private Vector3 spawnOrigin = new Vector3(25f, 0f, 0f);
 
         [SerializeField]
@@ -61,8 +63,13 @@ namespace RunningWorker.Gameplay
             }
         }
 
+        private static GameObject PickPrefab(GameObject[] prefabs)
+            => prefabs.Length == 0 ? null : prefabs[Random.Range(0, prefabs.Length)];
+
         private void Spawn(SpawnPattern pattern)
         {
+            GameObject obstaclePrefab = PickPrefab(obstaclePrefabs);
+            GameObject foodPrefab = PickPrefab(foodPrefabs);
             foreach (SpawnItem item in pattern.Items)
             {
                 GameObject prefab = item.Kind == SpawnKind.Obstacle ? obstaclePrefab : foodPrefab;
